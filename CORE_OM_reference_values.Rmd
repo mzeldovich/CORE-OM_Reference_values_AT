@@ -1,6 +1,6 @@
 ---
-title: "Reference values CORE-OM"
-author: "(*BLINDED FOR PEER-REVIEW*)"
+title: "The German CORE-OM in Austria: Stratified Reference Values for Clinical Interpretation and Outcome Monitoring"
+author: "Marina Zeldovich"
 date: "`r Sys.Date()`"
 output: 
   html_document:
@@ -973,10 +973,11 @@ summary(fit1.1, fit.measures=TRUE, standardized = TRUE)
 ```{r}
 model_1.1 <- fitMeasures(fit1.1, fit.measures = gof, baseline.model = NULL)
 ```
+
 ## Visualization
 
 ```{r fig.width=7, fig.height=7}
-pdf("02_figures/Figure2A_CFA.pdf", width = 7, height = 7)
+pdf("02_figures/FigureS1_CFA.pdf", width = 7, height = 7)
 semPaths(fit1,
          what = "std",
          whatLabels = "std",
@@ -985,7 +986,7 @@ semPaths(fit1,
          centerLevels = T,
          nCharNodes = 12, 
          label.scale = F,
-         label.cex = 0.5,
+         label.cex = 0.7,
          edge.label.position = 0.60,
          nCharEdges = 10,
          shapeMan = "rectangle", 
@@ -997,7 +998,7 @@ semPaths(fit1,
          style = "OpenMx",
          color = "white",
          edge.color = "black",
-         edge.label.cex = 0.50,
+         edge.label.cex = 0.7,
          asize = 2,
          optimizeLatRes = T,
          weighted = F,
@@ -1008,7 +1009,6 @@ semPaths(fit1,
          title = F, 
          mar = c(2, 2, 5, 2),
          borders = T)
-title("A: Model 1 (original four-domain structure)", adj = 0) # adjust margins for title
 dev.off()
 ```
 
@@ -1056,7 +1056,7 @@ model_2.1 <- fitMeasures(fit2.1, fit.measures = gof, baseline.model = NULL)
 ## Visualization
 
 ```{r fig.width=7, fig.height=7}
-pdf("02_figures/Figure2B_CFA.pdf", width = 7, height = 7)
+pdf("02_figures/FigureS2_CFA.pdf", width = 7, height = 7)
   semPaths(fit2,
               what = "std",
               whatLabels = "std",
@@ -1065,7 +1065,7 @@ pdf("02_figures/Figure2B_CFA.pdf", width = 7, height = 7)
               centerLevels = T,
               nCharNodes = 12, 
               label.scale = F,
-              label.cex = 0.55,
+              label.cex = 0.7,
               edge.label.position = 0.60,
               nCharEdges = 10,
               shapeMan = "rectangle", 
@@ -1077,7 +1077,7 @@ pdf("02_figures/Figure2B_CFA.pdf", width = 7, height = 7)
               style = "OpenMx",
               color = "white",
               edge.color = "black",
-              edge.label.cex = 0.60,
+              edge.label.cex = 0.7,
               asize = 2,
               optimizeLatRes = T,
               weighted = F,
@@ -1088,7 +1088,6 @@ pdf("02_figures/Figure2B_CFA.pdf", width = 7, height = 7)
               title = F, 
               mar = c(2, 2, 5, 2),
               borders = T)
-title("B: Model 2 (three-factor structure)", adj = 0) # adjust margins for title
 dev.off()
 ```
 
@@ -1155,25 +1154,57 @@ rownames(cor_matrix$r) <- cor_labels
 colnames(cor_matrix$r) <- cor_labels
 ```
 
-```{r, fig.width=7, fig.height=7}
-#pdf("02_figures/Figure3_Correlations.pdf", width = 7, height = 7)
-#par(oma = c(1, 2, 1, 1), mar = c(2, 2, 2, 2))
+```{r}
+# Subset correlation and p-value matrices
+cor_subset <- cor_matrix$r[1:9, 10:12]
+p_subset   <- cor_matrix$P[1:9, 10:12]
+```
 
-corrplot::corrplot(corr=cor_matrix$r[rownames(cor_matrix$r)[1:9],
-                                  colnames(cor_matrix$r)[10:12]],
-                   method = "ellipse",
-                   order = "original",
-                   addCoef.col = 'black',
-                   pch.cex = 0.75,
-                   tl.pos = "lt",
-                   tl.col = 1,
-                   col = viridis(100),
-                   cl.ratio = 0.4)
+```{r}
+# Build long data frame with labels and model grouping
+cor_long <- cor_subset %>%
+  as.data.frame() %>%
+  tibble::rownames_to_column("CORE_OM") %>%
+  tidyr::pivot_longer(-CORE_OM, names_to = "Measure", values_to = "r") %>%
+  left_join(
+    p_subset %>%
+      as.data.frame() %>%
+      tibble::rownames_to_column("CORE_OM") %>%
+      tidyr::pivot_longer(-CORE_OM, names_to = "Measure", values_to = "p"),
+    by = c("CORE_OM", "Measure")
+  ) %>%
+  mutate(
+    label   = sprintf("%.2f", r),
+    Measure = factor(Measure, levels = c("PSS-4", "PHQ-9", "GAD-7")),
+    Model   = ifelse(CORE_OM %in% c("Functioning", "Problems", "Well-being",
+                                     "Risk", "Non-Risk", "Total"),
+                     "Model 1", "Model 2"),
+    CORE_OM = factor(CORE_OM,
+                     levels = rev(c("Functioning", "Problems", "Well-being",
+                                    "Risk", "Non-Risk", "Total",
+                                    "Symptom burden", "Resources", "Risk2"))),
+    Model  = factor(Model, levels = c("Model 1", "Model 2"))
+  )
+```
 
-mtext("CORE-OM", side = 2, las = 3, adj = 0.50, line = 1, font = 1)
-mtext("Model 1", side = 2, las = 3, adj = 0.85, line = -1, font = 2)
-mtext("Model 2", side = 2, las = 3, adj = 0.20, line = -1, font = 2)
-#dev.off()
+```{r, fig.width=6, fig.height=7}
+pdf("02_figures/Figure2_Correlations.pdf", width = 6, height = 7)
+
+ggplot(cor_long, aes(x = Measure, y = CORE_OM, fill = r)) +
+  geom_tile(color = "white", linewidth = 0.5) +
+  geom_text(aes(label = label), size = 3.5, color = "black") +
+  scale_fill_viridis_c(name = "r", limits = c(-1, 1), option = "viridis") +
+  facet_grid(Model ~ ., scales = "free_y", space = "free_y", switch = "y") +
+  labs(x = NULL, y = "CORE-OM") +
+  theme_minimal(base_size = 12) +
+  theme(
+    strip.placement      = "outside",
+    strip.text.y.left    = element_text(angle = 0, face = "bold", hjust = 1),
+    axis.text.x          = element_text(hjust = 0.5),
+    panel.grid           = element_blank(),
+    legend.position      = "right"
+  )
+dev.off()
 ```
 
 ### Correlation coefficients with 95%-CI
@@ -1183,11 +1214,11 @@ cor_results <- corr.test(cor_data, method = "pearson", ci = TRUE)
 ```
 
 ```{r}
-cor_ci <- cor_results$ci
+tabS3 <- cor_results$ci
 ```
 
 ```{r}
-write.csv(cor_ci, "01_tables/TableS3_ConstructValidity_Correlations.csv")
+write.csv(tabS3, "01_tables/TableS3_ConstructValidity_Correlations.csv")
 ```
 
 # Matching samples {.tabset .tabset-fade .tabset-pills}
@@ -1216,16 +1247,14 @@ rownames(summary_data$sum.matched) <- c("Distance", "Gender: Male", "Gender: Fem
 ## Love plot
 
 ```{r}
-note_fig_s1 <- "Note. Love plot for propensity score matching on age, sex, educational attainment, and migration background between the general population sample \n and the outpatient sample (used as reference). The distance represents the estimated average propensity score difference. \n Empty circles represent the absolute standardised mean difference (ASMD) between the samples before matching, \n while filled circles represent the ASMD after matching. N = 1032."
+note_fig_s3 <- "Note. Love plot for propensity score matching on age, sex, educational attainment, and migration background between the general population sample \n and the outpatient sample (used as reference). The distance represents the estimated average propensity score difference. \n Empty circles represent the absolute standardised mean difference (ASMD) between the samples before matching, \n while filled circles represent the ASMD after matching. N = 1032."
 ```
 
 ```{r fig.width=9, fig.height=7}
-pdf("02_figures/FigureS1_LovePlot.pdf", width =10, height = 7)  # increased height to accommodate note
+pdf("02_figures/FigureS3_LovePlot.pdf", width =10, height = 7)  # increased height to accommodate note
 # Set margins (bottom, left, top, right)
 par(mar = c(4, 4, 2, 2), oma = c(4, 0, 0, 0))  # added outer margin at bottom for note
 plot(summary_data, xlim = c(-1.5, 1.5))
-title("Figure S1", adj = 0)
-mtext(note_fig_s1, side = 1, line = 3, adj = 0.5, cex = 0.8, outer = TRUE)
 dev.off()
 ```
 
@@ -1287,6 +1316,97 @@ write.table(data.frame(Note = note_tab_S4),
            sep = ",", 
            col.names = FALSE, 
            row.names = FALSE)
+```
+
+## Unmatched outpatients
+
+```{r}
+# Identify all outpatient IDs in d_end
+matched_outpatient_ids <- data_matched %>%
+  filter(sample == "Outpatients") %>%
+  pull(ID)
+
+# Flag each outpatient as matched or unmatched
+d_outpatients_all <- d_end %>%
+  filter(sample == "Outpatients") %>%
+  mutate(
+    matching_status = ifelse(ID %in% matched_outpatient_ids, "Matched", "Unmatched"),
+    matching_status = factor(matching_status, levels = c("Matched", "Unmatched"))
+  )
+```
+
+```{r}
+cat("Matched outpatients:  ", sum(d_outpatients_all$matching_status == "Matched"), "\n")
+cat("Unmatched outpatients:", sum(d_outpatients_all$matching_status == "Unmatched"), "\n")
+```
+
+```{r}
+label(d_outpatients_all$gender)         <- "Gender"
+label(d_outpatients_all$age)            <- "Age (years)"
+label(d_outpatients_all$education)      <- "Education"
+label(d_outpatients_all$marital)        <- "Marital status"
+label(d_outpatients_all$migration)      <- "Migration background"
+label(d_outpatients_all$core_func)      <- "Functioning (12 items)"
+label(d_outpatients_all$core_prob)      <- "Problems (12 items)"
+label(d_outpatients_all$core_well)      <- "Well-being (4 items)"
+label(d_outpatients_all$core_risk)      <- "Risk (6 items)"
+label(d_outpatients_all$core_total_mR)  <- "Non-Risk (28 items)"
+label(d_outpatients_all$core_total)     <- "Total (34 items)"
+label(d_outpatients_all$symptom_burden) <- "Symptom burden (19 items)"
+label(d_outpatients_all$ressources)     <- "Resources (8 items)"
+label(d_outpatients_all$risk)           <- "Risk - 3-factor (7 items)"
+```
+
+```{r}
+tab_S5 <- table1(
+  ~ gender +
+    age +
+    education +
+    marital +
+    migration +
+    core_func +
+    core_prob +
+    core_well +
+    core_risk +
+    core_total_mR +
+    core_total +
+    symptom_burden +
+    ressources +
+    risk | matching_status,
+  data = d_outpatients_all,
+  digits.pct = 0
+)
+```
+
+```{r}
+tab_S5
+```
+
+```{r}
+note_tab_S5 <- paste(
+  "Note. Characteristics of matched (n = 1,032) vs. unmatched (n = 2,925) outpatients.",
+  "Unmatched outpatients are those who could not be matched to a general population participant",
+  "within the specified caliper (0.05) on propensity scores estimated from gender, age,",
+  "educational attainment, and migration background.",
+  "CORE-OM domain/scale scores are reported for all outpatients to assess whether unmatched",
+  "patients differed clinically from matched patients.",
+  "Marital status was not used as a matching variable; missing values reflect cases not recorded in the clinical data.",
+  "Migration background: Assessed as yes if the person reported having a migration background.",
+  "M: mean, SD: standard deviation, Mdn: median, Min: minimum, Max: maximum.",
+  "Model 1: original four-domain structure (Functioning, Problems, Well-being, Risk).",
+  "Model 2: three-factor structure (Symptom burden, Resources, Risk)."
+)
+
+write.csv(tab_S5, "01_tables/TableS5_UnmatchedOutpatients.csv", row.names = FALSE)
+
+write.table(
+  data.frame(Note = note_tab_S5),
+  "01_tables/TableS5_UnmatchedOutpatients.csv",
+  append = TRUE,
+  sep = ",",
+  col.names = FALSE,
+  row.names = FALSE
+)
 ```
 
 # Measurment invariance {.tabset .tabset-fade .tabset-pills}
@@ -1366,7 +1486,7 @@ mi_LRTresults$delta_rmsea <- c(NA, mi_gof_results$rmsea.robust[2] - mi_gof_resul
 ```
 
 ```{r}
-tab_S5 <- cbind(mi_gof_results, mi_LRTresults) %>%
+tab_S6 <- cbind(mi_gof_results, mi_LRTresults) %>%
   mutate(across(where(is.numeric), round, 3)) %>%
   dplyr::select(chisq.scaled, df.scaled, cfi.robust, rmsea.robust, rmsea.ci.lower.robust, rmsea.ci.upper.robust,
                 AIC, BIC, 'Chisq diff', 'Df diff', 'Pr(>Chisq)', delta_rmsea, delta_cfi) %>%
@@ -1376,14 +1496,14 @@ tab_S5 <- cbind(mi_gof_results, mi_LRTresults) %>%
 ```
 
 ```{r}
-note_tab_S5 <- "Note. (Δ)χ2: (difference) test value, (Δ)df: (difference test) degrees of freedom, (Δ)CFI: (difference test) comparative fit index, (Δ)RMSEA: (difference test) root mean square error of approximation, CI: confidence interval (90%), AIC: Akaike information criterion, BIC: Bayesian information criterion. Model fit comprises scaled (χ2, df) and robust ((Δ)CFI, (Δ)RMSEA) characteristics. Model comparison is based on raw characteristics (Δχ2, Δdf). N = 2.064"
+note_tab_S6 <- "Note. (Δ)χ2: (difference) test value, (Δ)df: (difference test) degrees of freedom, (Δ)CFI: (difference test) comparative fit index, (Δ)RMSEA: (difference test) root mean square error of approximation, CI: confidence interval (90%), AIC: Akaike information criterion, BIC: Bayesian information criterion. Model fit comprises scaled (χ2, df) and robust ((Δ)CFI, (Δ)RMSEA) characteristics. Model comparison is based on raw characteristics (Δχ2, Δdf). N = 2.064"
 ```
 
 ```{r}
-write.csv(tab_S5, "01_tables/TableS5_MeasurementInvariance.csv", row.names = T)
+write.csv(tab_S6, "01_tables/TableS6_MeasurementInvariance.csv", row.names = T)
 
-write.table(data.frame(Note = note_tab_S5), 
-           "01_tables/TableS5_MeasurementInvariance.csv", 
+write.table(data.frame(Note = note_tab_S6), 
+           "01_tables/TableS6_MeasurementInvariance.csv", 
            append = TRUE, 
            sep = ",", 
            col.names = FALSE, 
@@ -1425,7 +1545,7 @@ table(d_healthy_reg$age_group, d_healthy_reg$gender)
 ## Distribution of the CORE-OM scores
 
 ```{r}
-pdf("02_figures/FigureS2_Distribution_Scales.pdf", width = 7, height = 7)
+pdf("02_figures/FigureS4_Distribution_Scales.pdf", width = 7, height = 7)
 d_healthy_reg %>%
   select(contains("core"), symptom_burden, ressources, risk) %>%
   pivot_longer(cols = everything(), names_to = "Item", values_to = "Score") %>%
@@ -1448,10 +1568,8 @@ d_healthy_reg %>%
   ))) +
   labs(
     x = "CORE-OM domain/scale",
-    y = "Density",
-    title = expression(bold("Figure S2")),
-    caption = "Note. Distribution of CORE-OM domain/scale scores in the general population sample (n = 2,004)."
-  ) +
+    y = "Density"
+    ) +
   theme_minimal() +
   theme(
     plot.title = element_text(hjust = 0, size = 12),
@@ -1734,7 +1852,7 @@ sum_nb3 <- extract_nb_summaries(nb.scales.3, all_vars) %>%
 ```
 
 ```{r}
-tab_S6 <- bind_rows(sum_nb1, sum_nb2, sum_nb3) %>%
+tab_S7 <- bind_rows(sum_nb1, sum_nb2, sum_nb3) %>%
   mutate(Scale = recode(Scale,
                        "core_func" = "Functioning",
                        "core_prob" = "Problems", 
@@ -1752,7 +1870,7 @@ tab_S6 <- bind_rows(sum_nb1, sum_nb2, sum_nb3) %>%
 
 ```{r}
 # save
-write.csv(tab_S6, "01_tables/TableS6_Regression.csv", row.names = FALSE)
+write.csv(tab_S7, "01_tables/TableS7_Regression.csv", row.names = FALSE)
 ```
 
 # Reference values {.tabset .tabset-fade .tabset-pills}
@@ -1878,8 +1996,93 @@ tab_ps <- res_ps %>%
   select(Model, Scale, everything())
 ```
 
-
 ```{r}
 write.csv(tab_ps, "01_tables/Table5_CohensdPS.csv")
 ```
 
+# Sensitivity analysis: missing marital status {.tabset .tabset-fade .tabset-pills}
+
+Marital status was not a matching variable but had 208 missing values (20%) among matched
+outpatients. To assess whether these missing cases affect the results, we (a) drop the 208
+matched pairs in which the outpatient's marital status was missing and (b) calculate Cohen's d
+on the reduced sensitivity sample (n = 824 pairs).
+
+## Create sensitivity matched sample
+
+```{r}
+# Identify matched-pair subclasses where the outpatient has missing marital status
+subclasses_with_missing_marital <- data_matched %>%
+  filter(sample == "Outpatients", is.na(marital)) %>%
+  pull(subclass)
+
+cat("Pairs dropped (missing marital status in outpatient):", length(subclasses_with_missing_marital), "\n")
+```
+
+```{r}
+# Remove those pairs from the matched dataset
+data_matched_sensitivity <- data_matched %>%
+  filter(!subclass %in% subclasses_with_missing_marital)
+
+cat("Full matched sample N:        ", nrow(data_matched), "\n")
+cat("Sensitivity matched sample N: ", nrow(data_matched_sensitivity), "\n")
+```
+
+## Cohen's d comparison: full vs. sensitivity sample
+
+```{r}
+scale_labels <- c(
+  "core_func"      = "Functioning",
+  "core_prob"      = "Problems",
+  "core_well"      = "Well-being",
+  "core_risk"      = "Risk",
+  "core_total_mR"  = "Non-Risk",
+  "core_total"     = "Total Score",
+  "symptom_burden" = "Symptom Burden",
+  "ressources"     = "Resources",
+  "risk"           = "Risk (3-factor)"
+)
+
+compute_cohens_d <- function(var, dataset) {
+  cohens_d(dataset[[var]] ~ dataset$sample,
+           pooled_sd = TRUE,
+           control = "General population")$Cohens_d
+}
+
+# Cohen's d in full and sensitivity samples
+d_full <- sapply(c(model1_vars, model2_vars), compute_cohens_d, dataset = data_matched)
+d_sens <- sapply(c(model1_vars, model2_vars), compute_cohens_d, dataset = data_matched_sensitivity)
+
+tab_sensitivity <- data.frame(
+  Scale         = scale_labels[c(model1_vars, model2_vars)],
+  Model         = c(rep("Model 1", length(model1_vars)), rep("Model 2", length(model2_vars))),
+  Cohens_d_full = round(d_full, 3),
+  Cohens_d_sens = round(d_sens, 3),
+  Difference    = round(d_sens - d_full, 3),
+  row.names     = NULL
+)
+
+tab_sensitivity
+```
+
+```{r}
+note_tab_sensitivity <- paste(
+  "Note. Sensitivity analysis comparing Cohen's d effect sizes between the full matched sample",
+  "(N = 2,064; 1,032 outpatient–general population pairs) and a sensitivity matched sample",
+  "(N = 1,648; 824 pairs) in which matched pairs were excluded if the outpatient had missing data",
+  "on marital status. Cohens_d_full: effect size in the full matched sample.",
+  "Cohens_d_sens: effect size in the sensitivity sample.",
+  "Difference: Cohens_d_sens minus Cohens_d_full.",
+  "Positive values of Cohen's d indicate higher scores in outpatients relative to the general population.",
+  "Model 1: original four-domain structure; Model 2: three-factor structure."
+)
+```
+
+```{r}
+write.csv(tab_sensitivity, "01_tables/TableS8_Sensitivity_MissingMarital.csv", row.names = FALSE)
+
+write.table(
+  data.frame(Note = note_tab_sensitivity),
+  "01_tables/TableS8_Sensitivity_MissingMarital.csv",
+  append = TRUE, sep = ",", col.names = FALSE, row.names = FALSE
+)
+```
